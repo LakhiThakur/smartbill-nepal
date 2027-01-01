@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartBill Nepal | Billing</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;padding:22px}.wrap{max-width:1050px;margin:auto}
+header{background:#153b70;color:white;padding:22px;border-radius:16px;margin-bottom:18px}
+h1{margin:0 0 6px;font-size:28px}header p{margin:0;color:#dbeafe}
+.panel{background:white;border:1px solid #e1e7f0;border-radius:14px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:9px 6px;border-bottom:1px solid #e5eaf1;text-align:left}th{font-size:13px;color:#526078}
+td input{min-width:65px;padding:8px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:700;cursor:pointer;background:#1765c1;color:white}
+button.secondary{background:#e8eef7;color:#17365f}button.remove{background:#fee2e2;color:#991b1b;padding:8px}
+.totals{max-width:390px;margin:16px 0 0 auto}.line{display:flex;justify-content:space-between;padding:7px 0}.grand{font-size:21px;font-weight:800;border-top:2px solid #17365f;margin-top:6px;padding-top:12px}
+.note{font-size:12px;color:#64748b;margin-top:10px}
+@media(max-width:650px){body{padding:10px}.grid{grid-template-columns:1fr}.panel{padding:13px}table{font-size:13px}th,td{padding:6px 3px}}
+@media print{body{background:white;padding:0}.no-print{display:none!important}.panel,header{border:0;box-shadow:none}header{border-radius:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>SmartBill Nepal</h1><p>Simple billing, VAT and discount calculator</p></header>
+<section class="panel">
+<h2>Invoice details</h2>
+<div class="grid">
+<div><label>Business name</label><input id="business" value="Your Business Name"></div>
+<div><label>Business PAN / VAT number</label><input id="pan" placeholder="Enter PAN or VAT number"></div>
+<div><label>Customer name</label><input id="customer" placeholder="Customer name"></div>
+<div><label>Customer phone</label><input id="phone" placeholder="Phone number"></div>
+<div><label>Invoice number</label><input id="invoice" value="SB-001"></div>
+<div><label>Invoice date</label><input id="date" type="date"></div>
+</div>
+</section>
+<section class="panel">
+<h2>Products / Services</h2>
+<div style="overflow-x:auto">
+<table id="items"><thead><tr><th style="width:36%">Item</th><th>Qty</th><th>Rate (Rs.)</th><th>Amount</th><th class="no-print"></th></tr></thead><tbody></tbody></table>
+</div>
+<div class="actions no-print"><button onclick="addRow()">+ Add item</button></div>
+<div class="grid" style="margin-top:18px">
+<div><label>Discount type</label><select id="discountType" onchange="calculate()"><option value="percent">Percentage (%)</option><option value="fixed">Fixed amount (Rs.)</option></select></div>
+<div><label>Discount value</label><input id="discount" type="number" min="0" value="0" oninput="calculate()"></div>
+<div><label>VAT rate (%)</label><input id="vatRate" type="number" min="0" value="13" oninput="calculate()"></div>
+</div>
+<div class="totals">
+<div class="line"><span>Subtotal</span><strong id="subtotal">Rs. 0.00</strong></div>
+<div class="line"><span>Discount</span><strong id="discountAmount">Rs. 0.00</strong></div>
+<div class="line"><span>Taxable amount</span><strong id="taxable">Rs. 0.00</strong></div>
+<div class="line"><span>VAT</span><strong id="vat">Rs. 0.00</strong></div>
+<div class="line grand"><span>Grand total</span><span id="total">Rs. 0.00</span></div>
+</div>
+<p class="note">Check the applicable VAT treatment and rate for your business before issuing a tax invoice.</p>
+<div class="actions no-print"><button onclick="window.print()">Print / Save as PDF</button><button class="secondary" onclick="resetBill()">New bill</button></div>
+</section>
+<p class="note">Starter billing tool. This first version calculates and prints invoices in your browser; online accounts, cloud-saved bill history and paid subscriptions will need a secure backend in a later step.</p>
+</div>
+<script>
+const money=n=>'Rs. '+(Number(n)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function addRow(name='',qty=1,rate=0){
+ const tr=document.createElement('tr');
+ tr.innerHTML=`<td><input aria-label="Item name" placeholder="Product or service" value="${String(name).replace(/"/g,'&quot;')}"></td><td><input aria-label="Quantity" type="number" min="0" step="any" value="${qty}"></td><td><input aria-label="Rate" type="number" min="0" step="any" value="${rate}"></td><td class="amount">Rs. 0.00</td><td class="no-print"><button class="remove" onclick="this.closest('tr').remove();calculate()">Remove</button></td>`;
+ tr.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculate));
+ document.querySelector('#items tbody').appendChild(tr);calculate();
+}
+function calculate(){
+ let subtotal=0;
+ document.querySelectorAll('#items tbody tr').forEach(tr=>{
+  const inputs=tr.querySelectorAll('input');const qty=Math.max(0,Number(inputs[1].value)||0),rate=Math.max(0,Number(inputs[2].value)||0),amount=qty*rate;
+  tr.querySelector('.amount').textContent=money(amount);subtotal+=amount;
+ });
+ const raw=Math.max(0,Number(document.getElementById('discount').value)||0);
+ const discount=document.getElementById('discountType').value==='percent'?subtotal*Math.min(raw,100)/100:Math.min(raw,subtotal);
+ const taxable=Math.max(0,subtotal-discount),vat=taxable*Math.max(0,Number(document.getElementById('vatRate').value)||0)/100;
+ document.getElementById('subtotal').textContent=money(subtotal);
+ document.getElementById('discountAmount').textContent=money(discount);
+ document.getElementById('taxable').textContent=money(taxable);
+ document.getElementById('vat').textContent=money(vat);
+ document.getElementById('total').textContent=money(taxable+vat);
+}
+function resetBill(){
+ document.getElementById('customer').value='';document.getElementById('phone').value='';
+ document.getElementById('discount').value='0';document.querySelector('#items tbody').innerHTML='';
+ document.getElementById('invoice').value='SB-'+String(Date.now()).slice(-6);addRow();
+}
+document.getElementById('date').value=new Date().toISOString().slice(0,10);
+addRow();
+</script>
+</body></html>
