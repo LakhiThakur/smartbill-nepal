@@ -236,6 +236,27 @@ document.getElementById("language").value = currentLanguage;
 document.querySelectorAll("#items tbody tr").forEach(updateRowLanguage);
 }
 
+function setBilingualPrintLabels(bilingual) {
+document.querySelectorAll("[data-i18n]").forEach(el => {
+const key = el.dataset.i18n;
+const english = translations.en[key];
+const nepali = translations.ne[key];
+
+if(!english || !nepali) return;
+
+if(bilingual) {
+if(el.dataset.originalText === undefined) el.dataset.originalText = el.textContent;
+el.textContent = `${english} / ${nepali}`;
+} else if(el.dataset.originalText !== undefined) {
+el.textContent = el.dataset.originalText;
+delete el.dataset.originalText;
+}
+});
+}
+
+window.addEventListener("beforeprint", () => setBilingualPrintLabels(true));
+window.addEventListener("afterprint", () => setBilingualPrintLabels(false));
+
 const money = n => 'Rs. ' + (Number(n)||0).toLocaleString('en-IN',{
 minimumFractionDigits:2,
 maximumFractionDigits:2
